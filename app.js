@@ -231,11 +231,13 @@ function msgView(m, i) {
     return h;
   }
   h += '<h3 class="head">' + esc(m.reason) + '</h3>' + (m.notes || []).map((x) => '<div class="note">' + esc(x) + '</div>').join('');
-  const top = m.picks[0], d = byId[top.id], r = D.restaurants[d.rid];
+  const top = m.picks[0], d = byId[top.id], r = D.restaurants[d.rid], mo = CB.month(ctx());
   const ln = /^At your gate around/.test(top.line) ? '' : top.line;
+  const saveTag = mo && top.per <= mo.perDay ? '<span class="tag ok" style="align-self:flex-start">' + ic('wallet', 12) + ' Fits ' + rs(mo.perDay) + '/day budget' + (mo.perDay - top.per >= 10 ? ' \u00B7 saves ' + rs(mo.perDay - top.per) : '') + '</span>' : '';
   h += '<article class="card pick"><div class="pt">' + dishPic(d, 'l') + '<div class="sp"><div class="nm">' + vmark(d) + '<span>' + esc(d.name) + '</span></div>' +
     '<p class="rs"><span class="rt">' + ic('star', 10, '#fff', 0) + r.campus.toFixed(1) + '</span>' + esc(r.name) + '</p><p class="s12 mut" style="margin-top:4px">' + top.ratings + ' ratings \u00B7 ' + r.km + ' km</p></div></div>' +
     '<div class="meta"><div><b>' + rs(top.total) + '</b><span>' + (n > 1 ? rs(top.per) + ' each \u00B7 for ' + n : 'All-inclusive') + '</span></div><div><b>' + T(top.arrive) + '</b><span>Estimated arrival</span></div></div>' +
+    saveTag +
     (ln ? '<p class="ln">' + ic('clock', 15, 'currentColor', 2.4) + esc(ln) + '</p>' : '') +
     '<button class="btn" data-act="add" data-i="' + i + '" data-k="0">Order for ' + rs(top.total) + '</button>' +
     '<button class="lnk" style="align-self:center;margin-top:-6px" data-act="why" data-i="' + i + '" aria-expanded="' + !!m.whyOpen + '">' + (m.whyOpen ? 'Hide details' : 'Why this pick?') + ic('chev', 14, 'currentColor', 2.6).replace('<svg', '<svg style="transform:rotate(' + (m.whyOpen ? 180 : 0) + 'deg)"') + '</button>' +
@@ -368,7 +370,14 @@ function sheetView() {
     b = '<h2>Demo menu</h2><p class="s14 mut" style="margin-top:4px">For presenters. ' + esc(dateLabel()) + ', ' + T(S.clock.now) + '.</p><div class="chips" style="margin-top:16px">' + SCENES.map(([dd, t, l], k) => '<button class="chip" data-act="preset" data-k="' + k + '" aria-pressed="' + (S.clock.now === t && S.clock.day === dd) + '">' + l + '</button>').join('') + '</div>' +
       '<div class="two"><div class="field"><label for="dd">Date</label><select id="dd">' + Array.from({ length: 31 }, (_, k) => k + 1).map((n) => '<option value="' + n + '"' + (n === S.clock.day ? ' selected' : '') + '>' + wk(n) + ' ' + n + ' ' + MONTH + '</option>').join('') + '</select></div>' +
       '<div class="field"><label for="dt">Time</label><input id="dt" type="time" value="' + String(Math.floor(S.clock.now / 60)).padStart(2, '0') + ':' + String(S.clock.now % 60).padStart(2, '0') + '"></div></div>' +
-      '<div style="display:grid;gap:8px;margin-top:24px"><button class="btn" data-act="nudge">Show the next mess reminder</button><button class="btn gh" data-act="restart">Reset to the demo start</button><button class="btn tx" data-act="close">Done</button></div>';
+      '<div style="display:grid;gap:8px;margin-top:24px"><button class="btn" data-act="notes">Product notes &amp; trade-offs</button><button class="btn gh" data-act="nudge">Show the next mess reminder</button><button class="btn gh" data-act="restart">Reset to the demo start</button><button class="btn tx" data-act="close">Done</button></div>';
+  }
+  if (S.sheet === 'notes') {
+    b = '<h2>Product notes &amp; trade-offs</h2><p class="s14 mut" style="margin-top:4px">Built by Anoop \u00B7 Student Mode prototype</p>' +
+      '<div class="card" style="margin-top:16px"><b class="s14">1. 1+2 picks over open-ended chat</b><p class="s13 mut" style="margin-top:4px">Returns 1 primary pick + 2 alternatives with all-in price &amp; gate ETA to cut decision fatigue between classes.</p></div>' +
+      '<div class="card" style="margin-top:10px"><b class="s14">2. Proactive context over manual filters</b><p class="s13 mut" style="margin-top:4px">Injects mess menu, timetable, curfew, and monthly budget automatically, with 1-tap editable chips.</p></div>' +
+      '<div class="card" style="margin-top:10px"><b class="s14">3. Embedded entry over standalone app</b><p class="s13 mut" style="margin-top:4px">Lives inside the existing food-app home screen to win distribution where students already order.</p></div>' +
+      '<div style="display:grid;gap:8px;margin-top:16px"><button class="btn" data-act="close">Done</button></div>';
   }
   if (S.sheet === 'edit') { const { d, m } = S.edit; b = '<h2>' + d + ' ' + m + '</h2><div class="field"><label for="ec">What the mess is serving</label><input id="ec" value="' + esc(S.mess[d]?.[m] || '') + '"></div><div style="display:grid;gap:8px;margin-top:24px"><button class="btn" data-act="savecell">Save</button><button class="btn tx" data-act="close">Cancel</button></div>'; }
   if (S.sheet === 'paste') b = '<h2>Paste the menu</h2><p class="s14 mut" style="margin-top:4px">One line per day, for example: Mon: Poha | Rajma Rice | Samosa | Lauki Chana Roti</p><div class="field"><label for="pm">Menu text</label><textarea id="pm" rows="6" placeholder="Mon: breakfast | lunch | snacks | dinner"></textarea></div><div style="display:grid;gap:8px;margin-top:24px"><button class="btn" data-act="readpaste">Read menu</button><button class="btn tx" data-act="close">Cancel</button></div>';
@@ -502,6 +511,7 @@ document.addEventListener('click', (e) => {
   else if (a === 'rate') { const p = S.placed, as = (k) => (k === 0 ? 'up' : k === 2 ? 'down' : null), v = +el.dataset.v; if (p.rated != null) learn(p.id, as(p.rated), -1); p.rated = v; learn(p.id, as(v), 1); }
   else if (a === 'fb') { const m = S.chat[+el.dataset.i]; const v = el.dataset.v, top = m.picks[0]; if (top) { learn(top.id, m.fb, -1); m.fb = m.fb === v ? null : v; learn(top.id, m.fb, 1); } }
   else if (a === 'demo') S.sheet = 'demo';
+  else if (a === 'notes') S.sheet = 'notes';
   else if (a === 'close' || a === 'closebg') { S.sheet = null; S.co = null; }
   else if (a === 'preset') { SCN(+el.dataset.k); save(); render(); goTop(); sendNudge(true); return; }
   else if (a === 'restart') { S = fresh(); S.setupDone = true; S.view = 'ai'; intro = false; save(); render(); goTop(); toast('Back to the demo start.'); return; }
